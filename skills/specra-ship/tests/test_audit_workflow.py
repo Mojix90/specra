@@ -335,6 +335,25 @@ class TestV13ProductionHardening(unittest.TestCase):
             self.assertIn("echo 'user hook'", after)
             self.assertNotIn("SPECRA-PRE-COMMIT-START", after)
 
+    def test_install_git_hook_fails_cleanly_when_hooks_path_is_not_a_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
+            not_a_dir = repo / "hooks-file"
+            not_a_dir.write_text("not a directory\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "config", "core.hooksPath", str(not_a_dir)],
+                cwd=repo,
+                check=True,
+                capture_output=True,
+            )
+
+            res = run_audit("--install-git-hook", cwd=repo)
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn("ERROR:", res.stderr)
+            self.assertIn("hooks", res.stderr.lower())
+            self.assertNotIn("Traceback", res.stderr)
+
     def test_pre_ship_ignores_hashes_uuids_placeholders_and_opt_out(self) -> None:
         diff = (
             "diff --git a/src/lock.py b/src/lock.py\n"

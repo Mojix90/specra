@@ -569,7 +569,21 @@ def install_git_hook() -> int:
         return 1
 
     hooks_dir = Path(res.stdout.strip())
-    hooks_dir.mkdir(parents=True, exist_ok=True)
+    if hooks_dir.exists() and not hooks_dir.is_dir():
+        print(
+            f"ERROR: Git hooks path '{hooks_dir}' is not a directory; "
+            "check core.hooksPath and point it at a writable hooks directory.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        hooks_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print(
+            f"ERROR: Could not create git hooks directory '{hooks_dir}': {exc}",
+            file=sys.stderr,
+        )
+        return 1
     hook_path = hooks_dir / "pre-commit"
 
     script_posix = shlex.quote(Path(__file__).resolve().as_posix())
@@ -594,8 +608,15 @@ def install_git_hook() -> int:
     else:
         updated = f"#!/usr/bin/env sh\n{block}\n"
 
-    hook_path.write_text(updated, encoding="utf-8")
-    os.chmod(hook_path, 0o755)
+    try:
+        hook_path.write_text(updated, encoding="utf-8")
+        os.chmod(hook_path, 0o755)
+    except OSError as exc:
+        print(
+            f"ERROR: Could not write git hook '{hook_path}': {exc}",
+            file=sys.stderr,
+        )
+        return 1
     print(f"OK: Installed Specra pre-commit hook at '{hook_path}'.")
     return 0
 
